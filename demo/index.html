@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Reading score predictor</title>
+<meta name="claude:search" content="A web form that predicts a student's reading score from their math and writing scores and five background details. The predicted mark appears in red pen on a white exam sheet, over an exam-book blue ground, with its likely range and a chart comparing nine machine learning models. A regression model demo.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat:wght@700&family=Libre+Franklin:wght@400;600;800&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#8fc3e8,#0f2a42);--ink:light-dark(#0d2238,#e6f1fa);--sheet:light-dark(#fff,#18395a);--rule:light-dark(#c3dcee,#2f567c);--pen:light-dark(#c8161d,#ff8b86);--blue:light-dark(#1557a0,#8cc8f5)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Libre Franklin",system-ui,sans-serif;overflow-x:clip}
+main{max-width:1120px;margin:auto;padding:clamp(24px,4vw,52px) max(16px,4vw)}
+h1{font-size:clamp(32px,5vw,48px);line-height:1.05;font-weight:800;letter-spacing:-.02em;margin:0 0 10px}
+h2{font-size:26px;line-height:1.15;font-weight:800;margin:0 0 10px}
+p{margin:0;max-width:66ch}
+.sheet{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);background:var(--sheet);margin:26px 0 44px;box-shadow:0 10px 0 -3px color-mix(in srgb,var(--ink) 22%,transparent)}
+form{padding:clamp(18px,3vw,34px);display:grid;gap:20px}
+fieldset{border:0;margin:0;padding:0}
+label,legend{font-weight:600;padding:0;margin-bottom:6px;display:block}
+.score{display:grid;grid-template-columns:minmax(0,1fr) 84px;gap:16px;align-items:center}
+.score label{grid-column:1/-1;margin:0 0 -10px}
+input,select{font:inherit;color:inherit}
+input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--blue)}
+input[type=number],select{width:100%;height:44px;padding:0 10px;background:var(--sheet);border:2px solid var(--rule);border-radius:4px}
+.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px 16px}
+.options{display:flex;border:2px solid var(--rule);border-radius:4px}
+.options label{flex:1;margin:0;font-weight:400;position:relative}
+.options input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+.options span{display:grid;place-items:center;min-height:40px;padding:4px 6px;text-align:center;line-height:1.15}
+.options :checked+span{background:var(--blue);color:var(--sheet);font-weight:600}
+:is(input,select):focus-visible,.options :focus-visible+span{outline:3px solid var(--pen);outline-offset:2px}
+.result{padding:clamp(18px,3vw,34px);display:flex;flex-direction:column;justify-content:center;gap:18px;border-left:2px solid var(--pen);background:repeating-linear-gradient(transparent 0 34px,var(--rule) 34px 36px)}
+.result>p,.scale{background:var(--sheet)}
+.mark{position:relative;width:min(100%,270px);margin:auto;background:none!important;color:var(--pen);font:700 132px/1.35 Caveat,"Segoe Print",cursive;text-align:center;padding-right:26px}
+.mark svg{position:absolute;inset:0;width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:4;stroke-linecap:round}
+.result.error .mark,.result.error .scale{visibility:hidden}
+.scale{position:relative;height:74px;font-size:14px}
+.scale>*{position:absolute}
+.track{top:32px;left:0;right:0;height:12px;background:var(--rule)}
+#band{top:32px;height:12px;background:var(--pen);opacity:.45}
+#dot{top:26px;width:4px;height:24px;margin-left:-2px;background:var(--pen)}
+#average{top:0;transform:translateX(-50%);white-space:nowrap;padding-bottom:4px}
+#average::after{content:"";position:absolute;left:50%;top:22px;width:2px;height:22px;background:var(--ink)}
+.zero{left:0;top:50px}.hundred{right:0;top:50px}
+.models{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:28px 48px}
+.models p+p{margin-top:14px}
+ol{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:8px}
+li{display:grid;grid-template-columns:150px minmax(0,1fr) 44px;gap:12px;align-items:center}
+li i{display:block;height:18px;background:var(--ink);opacity:.55}
+li.best{font-weight:800}li.best i{background:var(--pen);opacity:1}
+li b{font-weight:inherit;text-align:right;font-variant-numeric:tabular-nums}
+@media(max-width:760px){.sheet,.models{grid-template-columns:minmax(0,1fr)}.result{order:-1;border-left:0;border-bottom:2px solid var(--pen)}}
+@media(max-width:460px){.pair{grid-template-columns:minmax(0,1fr)}li{grid-template-columns:124px minmax(0,1fr) 40px}}
+</style>
+</head>
+<body>
+<main>
+  <h1>Reading score predictor</h1>
+  <p>Fill in a student's other two scores and a few details, and the model marks the reading paper.</p>
+
+  <div class="sheet">
+    <form id="student">
+      <div class="score">
+        <label for="math_score">Math score</label>
+        <input type="range" id="math_range" min="0" max="100" value="69" aria-label="Math score slider">
+        <input type="number" id="math_score" min="0" max="100" value="69" required>
+      </div>
+      <div class="score">
+        <label for="writing_score">Writing score</label>
+        <input type="range" id="writing_range" min="0" max="100" value="78" aria-label="Writing score slider">
+        <input type="number" id="writing_score" min="0" max="100" value="78" required>
+      </div>
+      <div class="pair" id="details"></div>
+    </form>
+    <section class="result" id="result" aria-live="polite">
+      <div class="mark"><svg viewBox="0 0 270 178" preserveAspectRatio="none" aria-hidden="true"><path d="M196 22C120 2 22 28 14 88c-7 58 76 80 140 74 66-6 108-42 101-86C248 32 170 6 92 24"/></svg><span id="mark"></span></div>
+      <p id="message"></p>
+      <div class="scale" aria-hidden="true">
+        <span class="track"></span><span id="band"></span><span id="dot"></span>
+        <span id="average"></span><span class="zero">0</span><span class="hundred">100</span>
+      </div>
+    </section>
+  </div>
+
+  <section class="models">
+    <div>
+      <h2 id="winner"></h2>
+      <p id="evidence"></p>
+      <p>This is a learning project. The math and writing scores do nearly all the work. The background details shift the mark by a point or so, sometimes the opposite way to what you'd expect, because those scores already reflect them. Don't use it to judge a real student.</p>
+    </div>
+    <div>
+      <p><strong>Typical error in points, shorter is better</strong></p>
+      <ol id="models"></ol>
+    </div>
+  </section>
+</main>
+
+<script id="data" type="application/json">{"categories": {"gender": ["female", "male"], "race_ethnicity": ["group A", "group B", "group C", "group D", "group E"], "parental_level_of_education": ["some high school", "high school", "some college", "associate's degree", "bachelor's degree", "master's degree"], "lunch": ["free/reduced", "standard"], "test_preparation_course": ["none", "completed"]}, "metrics": {"model": "Ridge", "test": {"mae": 3.4861690646202907, "rmse": 4.302829357465093, "r2": 0.918181091913821, "error_80": 5.681133794536177}, "cross_validated_rmse": {"Ridge": 3.9808530172740433, "Linear Regression": 3.982431497282932, "Lasso": 4.2394309258685565, "CatBoost": 4.3391687693144645, "AdaBoost": 4.384256278833063, "Random Forest": 4.408315551975609, "XGBoost": 4.842253112792969, "K-Neighbors": 5.88550116271974, "Decision Tree": 5.94552853022014}, "average_score": 69.555, "students": {"train": 800, "test": 200}}, "linearModel": {"intercept": 2.1804478428048597, "categories": {"gender": {"female": -0.00844093775799486, "male": 0.008440937757855956}, "race_ethnicity": {"group A": 0.6807713681764975, "group B": 0.19599706471361705, "group C": 0.020333334284780156, "group D": -1.1766116023428026, "group E": 0.2795098351675006}, "parental_level_of_education": {"some high school": 1.0908290418626647, "high school": 0.8357928016546183, "some college": -0.25298613094075173, "associate's degree": -0.03528401441368512, "bachelor's degree": -1.0021498720094209, "master's degree": -0.6362018261542395}, "lunch": {"free/reduced": 0.717793166994433, "standard": -0.7177931669942456}, "test_preparation_course": {"none": 0.9563046029932506, "completed": -0.9563046029951101}}, "scores": {"math_score": 0.13189935678232706, "writing_score": 0.8554302032662978}}}</script>
+<script>
+{
+const {categories, metrics, linearModel} = JSON.parse(document.getElementById("data").textContent);
+const $ = id => document.getElementById(id);
+const form = $("student"), STORAGE = "score-predictor";
+const LABELS = {
+  gender: "Gender", race_ethnicity: "Race or ethnicity group",
+  parental_level_of_education: "Parents' education", lunch: "Lunch",
+  test_preparation_course: "Test preparation course",
+};
+const capitalise = text => text[0].toUpperCase() + text.slice(1);
+
+// Two choices become a switch, more become a menu.
+$("details").innerHTML = Object.entries(categories).map(([name, values]) => values.length === 2
+  ? `<fieldset><legend>${LABELS[name]}</legend><div class="options">${values.map((value, i) =>
+      `<label><input type="radio" id="${name}_${i}" name="${name}" value="${value}" ${i ? "" : "checked"}><span>${capitalise(value)}</span></label>`).join("")}</div></fieldset>`
+  : `<div><label for="${name}">${LABELS[name]}</label><select id="${name}" name="${name}">${values.map(value =>
+      `<option value="${value}">${capitalise(value)}</option>`).join("")}</select></div>`).join("");
+$("race_ethnicity").value = "group C";
+$("parental_level_of_education").value = "some college";
+
+function readStudent() {
+  const student = Object.fromEntries(new FormData(form));
+  for (const name of ["math_score", "writing_score"]) student[name] = $(name).valueAsNumber;
+  return student;
+}
+
+async function predict(student) {
+  if (linearModel) {
+    let score = linearModel.intercept;
+    for (const name in linearModel.categories) score += linearModel.categories[name][student[name]];
+    for (const name in linearModel.scores) score += linearModel.scores[name] * student[name];
+    return Math.min(Math.max(score, 0), 100);
+  }
+  const response = await fetch("/api/predict", {
+    method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(student),
+  });
+  const body = await response.json();
+  if (!response.ok) throw new Error(body.error);
+  return body.reading_score;
+}
+
+let latest = 0;
+async function update() {
+  const request = ++latest, result = $("result");
+  if (!form.checkValidity()) {
+    result.classList.add("error");
+    $("message").textContent = "Enter whole numbers from 0 to 100 for both scores.";
+    return;
+  }
+  try {
+    const student = readStudent(), score = await predict(student);
+    if (request !== latest) return; // a newer change is already on its way
+    const margin = metrics.test.error_80;
+    const low = Math.max(score - margin, 0), high = Math.min(score + margin, 100);
+    result.classList.remove("error");
+    $("mark").textContent = Math.round(score);
+    $("message").textContent = `Probably between ${Math.round(low)} and ${Math.round(high)}. In testing, 8 in 10 students scored within ${margin.toFixed(1)} points of the prediction.`;
+    $("band").style.left = low + "%";
+    $("band").style.width = high - low + "%";
+    $("dot").style.left = score + "%";
+    try { localStorage.setItem(STORAGE, JSON.stringify(student)); } catch {}
+  } catch (error) {
+    if (request !== latest) return;
+    result.classList.add("error");
+    $("message").textContent = "The prediction didn't come through. Check that the server is running, then change a value to try again.";
+  }
+}
+
+function restore() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(STORAGE)) || {};
+    for (const [name, value] of Object.entries(saved)) if (form.elements[name]) form.elements[name].value = value;
+  } catch {}
+}
+
+for (const subject of ["math", "writing"]) {
+  const range = $(subject + "_range"), number = $(subject + "_score");
+  range.addEventListener("input", () => { number.value = range.value; });
+  number.addEventListener("input", () => { if (number.validity.valid) range.value = number.value; });
+}
+form.addEventListener("input", update);
+form.addEventListener("submit", event => event.preventDefault());
+
+const ranking = Object.entries(metrics.cross_validated_rmse);
+const worst = ranking.at(-1)[1];
+$("winner").textContent = `${metrics.model} had the smallest error of ${ranking.length} models`;
+$("evidence").textContent = `It was chosen on ${metrics.students.train} students, then tested once on ${metrics.students.test} it had never seen. There it explained ${Math.round(metrics.test.r2 * 100)}% of the variation in reading scores.`;
+$("models").innerHTML = ranking.map(([name, rmse]) =>
+  `<li${name === metrics.model ? ' class="best"' : ""}><span>${name}</span><i style="width:${rmse / worst * 100}%"></i><b>${rmse.toFixed(2)}</b></li>`).join("");
+$("average").textContent = `Average ${Math.round(metrics.average_score)}`;
+$("average").style.left = metrics.average_score + "%";
+
+restore();
+for (const subject of ["math", "writing"]) $(subject + "_range").value = $(subject + "_score").value;
+update();
+}
+</script>
+</body>
+</html>

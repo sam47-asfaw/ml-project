@@ -1,52 +1,42 @@
-import os
-import sys
+"""Read the dataset, check it and split it into training and test sets."""
+import logging
 from pathlib import Path
-sys.path.append(str(Path(__file__).parent.parent))
-
-from exception import CustomException
-from logger import logging
 
 import pandas as pd
-import numpy as np
 from sklearn.model_selection import train_test_split
-from dataclasses import dataclass
 
-@dataclass
-class DataIngestionConfig:
-    train_data_path: str= os.path.join('artifacts', "train.csv")
-    test_data_path: str= os.path.join('artifacts',"test.csv")
-    raw_data_path: str= os.path.join('artifacts',"data.csv")
+from src.exception import ScorePredictorError
+from src.schema import CATEGORICAL_FEATURES, FEATURES, MAX_SCORE, MIN_SCORE, NUMERIC_FEATURES, TARGET
+from src.utils import DATA_PATH
 
-class DataIngestion:
-    def __init__(self):
-        self.ingestion_config=DataIngestionConfig()
+logger = logging.getLogger(__name__)
 
-    def initiate_data_ingestion(self):
-        logging.info("Entered the data ingestion method or component")
-        try:
-            df=pd.read_csv('notebook\data\stud.csv')
-            logging.info('Read the dataset as DF')
+TEST_SIZE = 0.2
+RANDOM_STATE = 42
 
-            os.makedirs(os.path.dirname(self.ingestion_config.train_data_path), exist_ok=True)
 
-            df.to_csv(self.ingestion_config.raw_data_path, index=False, header=True)
+def load_data(path: Path = DATA_PATH) -> pd.DataFrame:
+    df = pd.read_csv(path)
 
-            logging.info('Train Test split initiated')
-            train_set, test_set= train_test_split(df, train_size=0.2, random_state=42)
+    missing = set([*FEATURES, TARGET]) - set(df.columns)
+    if missing:
+        raise ScorePredictorError(f"{path} has no column(s): {', '.join(sorted(missing))}")
 
-            train_set.to_csv(self.ingestion_config.train_data_path, index=False, header=True)
+    df = df[[*FEATURES, TARGET]]
+    if df.isna().any(axis=None):
+        raise ScorePredictorError(f"{path} has empty cells")
+    for column, allowed in CATEGORICAL_FEATURES.items():
+        unknown = set(df[column]) - set(allowed)
+        if unknown:
+            raise ScorePredictorError(f"{path} has unknown values in {column}: {sorted(unknown)}")
+    for column in [*NUMERIC_FEATURES, TARGET]:
+        if not df[column].between(MIN_SCORE, MAX_SCORE).all():
+            raise ScorePredictorError(f"{path} has a {column} outside {MIN_SCORE}-{MAX_SCORE}")
 
-            test_set.to_csv(self.ingestion_config.test_data_path, index=False, header=True)
+    logger.info("Read %d students from %s", len(df), path)
+    return df
 
-            logging.info("Ingestion of data completed")
-            return(
-                self.ingestion_config.train_data_path,
-                self.ingestion_config.test_data_path,
-            )
-        except Exception as e:
-            raise CustomException(e, sys)
-        
 
-if __name__=="__main__":
-    obj=DataIngestion()
-    obj.initiate_data_ingestion()
+def split_data(df: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Keep 80% for training and hold back 20% for the final test."""
+    return train_test_split(df, test_size=TEST_SIZE, random_state=RANDOM_STATE)
